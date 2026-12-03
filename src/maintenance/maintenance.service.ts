@@ -4,7 +4,9 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import type { JwtPayload } from '../auth/strategies/jwt.strategy.js';
+import type { EnvVars } from '../config/env.validation.js';
 import { Role } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateMaintenanceDto } from './dto/create-maintenance.dto.js';
@@ -12,7 +14,10 @@ import { UpdateMaintenanceDto } from './dto/update-maintenance.dto.js';
 
 @Injectable()
 export class MaintenanceService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly configService: ConfigService<EnvVars, true>,
+  ) {}
 
   create(dto: CreateMaintenanceDto, user: JwtPayload) {
     return this.prisma.maintenanceOrder.create({
@@ -54,7 +59,10 @@ export class MaintenanceService {
     if (user.role === Role.CUSTOMER && order.customerId !== user.sub) {
       throw new ForbiddenException('No puedes ver órdenes de otros clientes');
     }
-    return { ...order, currency: process.env.CURRENCY };
+    return {
+      ...order,
+      currency: this.configService.get('CURRENCY', { infer: true }),
+    };
   }
 
   async update(id: number, dto: UpdateMaintenanceDto, user: JwtPayload) {

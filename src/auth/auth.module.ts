@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
-import { JwtModule, JwtModuleOptions } from '@nestjs/jwt';
+import { ConfigService } from '@nestjs/config';
+import { JwtModule, type JwtModuleOptions } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
+import type { EnvVars } from '../config/env.validation.js';
 import { UsersModule } from '../users/users.module.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
@@ -12,9 +14,16 @@ type ExpiresIn = NonNullable<JwtModuleOptions['signOptions']>['expiresIn'];
   imports: [
     UsersModule,
     PassportModule,
-    JwtModule.register({
-      secret: process.env.JWT_SECRET,
-      signOptions: { expiresIn: process.env.JWT_EXPIRES_IN as ExpiresIn },
+    JwtModule.registerAsync({
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService<EnvVars, true>) => ({
+        secret: configService.getOrThrow('JWT_SECRET', { infer: true }),
+        signOptions: {
+          expiresIn: configService.getOrThrow('JWT_EXPIRES_IN', {
+            infer: true,
+          }) as ExpiresIn,
+        },
+      }),
     }),
   ],
   controllers: [AuthController],
